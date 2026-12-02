@@ -29,6 +29,7 @@ public extension ConnectOptions {
                        reconnectAttemptDelay: reconnectAttemptDelay.value(ifAbsent: self.reconnectAttemptDelay),
                        reconnectMaxDelay: reconnectMaxDelay.value(ifAbsent: self.reconnectMaxDelay),
                        protocolVersion: protocolVersion.value(ifAbsent: self.protocolVersion),
-                       clientProtocol: clientProtocol.value(ifAbsent: self.clientProtocol))
+                       clientProtocol: clientProtocol.value(ifAbsent: self.clientProtocol),
+                       iceCandidateRewrite: self.iceCandidateRewrite)
     }
 }

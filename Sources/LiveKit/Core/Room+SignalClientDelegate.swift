@@ -336,8 +336,22 @@ extension Room: SignalClientDelegate {
             return
         }
 
+        let effectiveCandidate: IceCandidate
+        if let rewrite = _state.connectOptions.iceCandidateRewrite {
+            guard let rewrittenSdp = rewrite.rewrite(sdp: iceCandidate.sdp) else {
+                return
+            }
+            effectiveCandidate = IceCandidate(
+                sdp: rewrittenSdp,
+                sdpMLineIndex: iceCandidate.sdpMLineIndex,
+                sdpMid: iceCandidate.sdpMid
+            )
+        } else {
+            effectiveCandidate = iceCandidate
+        }
+
         do {
-            try await mode.transport(for: target).add(iceCandidate: iceCandidate)
+            try await mode.transport(for: target).add(iceCandidate: effectiveCandidate)
         } catch {
             log("Failed to add ice candidate for target: \(target), error: \(error)", .error)
         }

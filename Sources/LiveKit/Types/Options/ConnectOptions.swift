@@ -16,6 +16,43 @@
 
 import Foundation
 
+public struct IceCandidateRewrite: Sendable, Equatable, Hashable {
+    public let remoteHost: String
+    public let localHost: String
+    public let portMap: [UInt16: UInt16]
+    public let stripIceServers: Bool
+
+    public init(
+        remoteHost: String,
+        localHost: String = "127.0.0.1",
+        portMap: [UInt16: UInt16],
+        stripIceServers: Bool = true
+    ) {
+        self.remoteHost = remoteHost
+        self.localHost = localHost
+        self.portMap = portMap
+        self.stripIceServers = stripIceServers
+    }
+
+    func rewrite(sdp: String) -> String? {
+        // Format: "candidate:<foundation> <component> <protocol> <priority> <ip> <port> typ <type> ..."
+        var tokens = sdp.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard tokens.count >= 8 else { return sdp }
+        let ip = tokens[4]
+        guard let port = UInt16(tokens[5]) else { return sdp }
+        if ip == remoteHost, let mappedPort = portMap[port] {
+            tokens[4] = localHost
+            tokens[5] = String(mappedPort)
+            return tokens.joined(separator: " ")
+        }
+        // Drop unmapped remote host or IPv6 candidates when tunnel rewriting is active.
+        if ip == remoteHost || ip.contains(":") {
+            return nil
+        }
+        return sdp
+    }
+}
+
 /// Options used when establishing a connection.
 @objcMembers
 public final class ConnectOptions: NSObject, Sendable {
@@ -80,6 +117,9 @@ public final class ConnectOptions: NSObject, Sendable {
     /// Generally, it's not recommended to change this.
     public let clientProtocol: ClientProtocol
 
+    /// Optional local-loopback ICE candidate rewrite for in-app L4 tunnel forwarding.
+    public let iceCandidateRewrite: IceCandidateRewrite?
+
     override public init() {
         autoSubscribe = true
         reconnectAttempts = 10
@@ -94,6 +134,7 @@ public final class ConnectOptions: NSObject, Sendable {
         enableMicrophone = false
         protocolVersion = .v16
         clientProtocol = .v2
+        iceCandidateRewrite = nil
     }
 
     public init(autoSubscribe: Bool = true,
@@ -108,7 +149,8 @@ public final class ConnectOptions: NSObject, Sendable {
                 isDscpEnabled: Bool = false,
                 enableMicrophone: Bool = false,
                 protocolVersion: ProtocolVersion = .v16,
-                clientProtocol: ClientProtocol = .v2)
+                clientProtocol: ClientProtocol = .v2,
+                iceCandidateRewrite: IceCandidateRewrite? = nil)
     {
         self.autoSubscribe = autoSubscribe
         self.reconnectAttempts = reconnectAttempts
@@ -123,6 +165,7 @@ public final class ConnectOptions: NSObject, Sendable {
         self.enableMicrophone = enableMicrophone
         self.protocolVersion = protocolVersion
         self.clientProtocol = clientProtocol
+        self.iceCandidateRewrite = iceCandidateRewrite
     }
 
     // MARK: - Equal
@@ -141,7 +184,8 @@ public final class ConnectOptions: NSObject, Sendable {
             isDscpEnabled == other.isDscpEnabled &&
             enableMicrophone == other.enableMicrophone &&
             protocolVersion == other.protocolVersion &&
-            clientProtocol == other.clientProtocol
+            clientProtocol == other.clientProtocol &&
+            iceCandidateRewrite == other.iceCandidateRewrite
     }
 
     override public var hash: Int {

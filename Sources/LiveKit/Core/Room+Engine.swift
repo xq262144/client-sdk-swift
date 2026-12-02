@@ -182,10 +182,19 @@ extension Room {
             rtcConfiguration.iceServers = connectOptions.iceServers.map { $0.toRTCType() }
         }
 
-        if connectResponse?.clientConfiguration.forceRelay == .enabled {
-            rtcConfiguration.iceTransportPolicy = .relay
+        if let rewrite = connectOptions.iceCandidateRewrite {
+            RTC.configureLoopbackAdapter(enabled: true, disableNetworkMonitor: true)
+            if rewrite.stripIceServers {
+                rtcConfiguration.iceServers = []
+            }
+            rtcConfiguration.iceTransportPolicy = .all
         } else {
-            rtcConfiguration.iceTransportPolicy = connectOptions.iceTransportPolicy.toRTCType()
+            RTC.configureLoopbackAdapter(enabled: false, disableNetworkMonitor: false)
+            if connectResponse?.clientConfiguration.forceRelay == .enabled {
+                rtcConfiguration.iceTransportPolicy = .relay
+            } else {
+                rtcConfiguration.iceTransportPolicy = connectOptions.iceTransportPolicy.toRTCType()
+            }
         }
 
         rtcConfiguration.enableDscp = connectOptions.isDscpEnabled

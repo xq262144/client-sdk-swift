@@ -214,6 +214,13 @@ extension RTC {
                                           audioProcessingModule: audioProcessingModule)
     }()
 
+    static func configureLoopbackAdapter(enabled: Bool, disableNetworkMonitor: Bool = false) {
+        let options = LKRTCPeerConnectionFactoryOptions()
+        options.ignoreLoopbackNetworkAdapter = !enabled
+        options.disableNetworkMonitor = disableNetworkMonitor
+        peerConnectionFactory.setOptions(options)
+    }
+
     // forbid direct access
 
     static var audioDeviceModule: LKRTCAudioDeviceModule {
